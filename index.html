@@ -155,7 +155,7 @@ const saveCart=()=>{try{localStorage.setItem("vellut-cart",JSON.stringify(cart))
 const count=()=>cart.reduce((s,i)=>s+i.qty,0),total=()=>cart.reduce((s,i)=>s+calc(P(i.pid),i.sel).unit*i.qty,0);
 function icon(){const s="http://www.w3.org/2000/svg",v=document.createElementNS(s,"svg");v.setAttribute("viewBox","0 0 48 48");v.setAttribute("aria-hidden","true");v.innerHTML='<path d="M6 22h36c0 10-7 18-18 18S6 32 6 22Z"/><path d="M13 22c0-5 5-8 11-8s11 3 11 8"/><path d="M24 14c-1-4 1-7 5-8"/>';return v}
 function render(){
- const S=M.store;$("#status").replaceChildren(h("span",{class:"dot"+(S.open?"":" off")}),S.open?"Aberto agora"+(S.prep?" · preparo médio de "+S.prep+" min":""):"Pedidos pausados no momento");
+ const S=M.store;$("#status").replaceChildren(h("span",{class:"dot"+(S.open?"":" off")}),S.open?"Aberto agora"+(S.prep?" · preparo médio de "+S.prep+" min":""):"Fechado no momento · não estamos aceitando pedidos");
  $("#welcome").textContent=S.msg||"";const d=$("#demo");d.hidden=!M.demo;if(M.demo)d.textContent="Dados de demonstração: produtos, preços e taxas de entrega fictícios. O cardápio real da Vellut ainda não foi cadastrado.";
  const secs=[],feat=M.prods.filter(p=>p.featured);if(feat.length)secs.push({id:"dest",name:"Destaques",list:feat});
  M.cats.forEach(c=>{const l=M.prods.filter(p=>p.category_id===c.id);if(l.length)secs.push({id:"s-"+c.id,name:c.name,list:l})});
@@ -346,6 +346,9 @@ function openCheckout(){
  draw();d.showModal();d.addEventListener("close",()=>clearInterval(poll),{once:true})}
 document.querySelectorAll("dialog").forEach(d=>d.addEventListener("click",e=>{if(e.target===d)d.close()}));
 $("#barBtn").addEventListener("click",openCart);
+async function refreshStatus(){if(!M||M.demo||document.hidden)return;try{const[st]=await api("stores?slug=eq."+SB.slug+"&select=id,is_open");if(!st)return;const[set]=await api("store_settings?store_id=eq."+st.id+"&select=prep_time_min,banner_message,min_order_cents");const S=M.store,was=S.open;S.open=st.is_open;if(set){S.prep=set.prep_time_min;S.msg=set.banner_message;S.min=set.min_order_cents||0}
+ $("#status").replaceChildren(h("span",{class:"dot"+(S.open?"":" off")}),S.open?"Aberto agora"+(S.prep?" · preparo médio de "+S.prep+" min":""):"Fechado no momento · não estamos aceitando pedidos");$("#welcome").textContent=S.msg||"";if(was!==S.open)toast(S.open?"A loja abriu":"A loja fechou")}catch(e){}}
+setInterval(refreshStatus,60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshStatus()});
 (async()=>{try{M=await loadLive()}catch(e){M=demoMenu()}
  try{cart=(JSON.parse(localStorage.getItem("vellut-cart"))||[]).filter(i=>P(i.pid))}catch(e){cart=[]}
  render()})();
