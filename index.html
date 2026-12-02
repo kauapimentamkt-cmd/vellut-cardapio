@@ -171,8 +171,8 @@ function openProduct(p,edit){
  const open=M.store.open;
  function draw(){const keep=d.querySelector(".db")?.scrollTop||0,{unit,miss}=calc(p,sel);
   const body=h("div",{class:"db"},p.ingredients&&h("p",{class:"hint"},"Ingredientes: "+p.ingredients),...p.groups.map(g=>{const ids=sel[g.id]=sel[g.id]||[],tot=ids.length;
-   const note=(g.min_select>0?"Obrigatório · ":"Opcional · ")+(g.max_select===1?"escolha 1":"até "+g.max_select)+(g.free_select>0?" · "+g.free_select+" grátis":"");
-   return h("div",{class:"grp"},h("div",{class:"gh"},h("b",null,g.name),h("small",null,tot+"/"+g.max_select)),h("p",{class:"hint"},note),...g.options.map(o=>{
+   const unl=g.max_select>=99,note=(g.min_select>0?"Obrigatório · ":"Opcional · ")+(g.max_select===1?"escolha 1":unl?"escolha quantos quiser":"até "+g.max_select)+(g.free_select>0?" · "+g.free_select+" grátis":"");
+   return h("div",{class:"grp"},h("div",{class:"gh"},h("b",null,g.name),h("small",null,unl?(tot?tot+(tot===1?" escolhido":" escolhidos"):""):tot+"/"+g.max_select)),h("p",{class:"hint"},note),...g.options.map(o=>{
     const n=ids.filter(x=>x===o.id).length,multi=o.max_qty>1&&g.max_select>1,full=tot>=g.max_select,pr=o.price_cents?"+ "+money(o.price_cents):"Grátis";
     const add=()=>{if(g.max_select===1)sel[g.id]=[o.id];else if(full){toast("Limite de "+g.max_select+" atingido em "+g.name);return}else ids.push(o.id);draw()};
     const rem=()=>{const i=ids.lastIndexOf(o.id);if(i>-1)ids.splice(i,1);draw()};
