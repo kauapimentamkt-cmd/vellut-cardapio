@@ -133,7 +133,7 @@ const by=k=>(a,b)=>(a[k]||0)-(b[k]||0);
 function build(st,set,cats,prods,links,groups,opts,demo,zones){
  const G=Object.fromEntries(groups.filter(g=>g.active!==false).map(g=>[g.id,{...g,options:opts.filter(o=>o.group_id===g.id&&o.active!==false).sort(by("sort_order"))}]));
  return{demo,zones:(zones||[]).filter(z=>z.active!==false).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)||a.neighborhood.localeCompare(b.neighborhood,"pt-BR")),store:{name:st.name,open:st.is_open,prep:set.prep_time_min,msg:set.banner_message,min:set.min_order_cents||0,del:set.accepts_delivery!==false,pick:set.accepts_pickup!==false,addr:set.address,pix:!!set.pay_pix,cash:set.pay_cash!==false,debit:set.pay_debit!==false,credit:set.pay_credit!==false,pixProvider:!!set.pix_provider},cats:cats.sort(by("sort_order")),
-  prods:prods.sort(by("sort_order")).map(p=>({...p,groups:links.filter(l=>l.product_id===p.id).sort(by("sort_order")).map(l=>G[l.group_id]).filter(Boolean)}))}}
+  prods:prods.filter(p=>p.available!==false).sort(by("sort_order")).map(p=>({...p,groups:links.filter(l=>l.product_id===p.id).sort(by("sort_order")).map(l=>G[l.group_id]).filter(Boolean)}))}}
 async function loadLive(){
  const[st]=await api("stores?slug=eq."+SB.slug+"&select=id,name,is_open");if(!st)throw 0;
  const q=t=>api(t+"?store_id=eq."+st.id+"&select=*");
@@ -346,7 +346,10 @@ function openCheckout(){
  draw();d.showModal();d.addEventListener("close",()=>clearInterval(poll),{once:true})}
 document.querySelectorAll("dialog").forEach(d=>d.addEventListener("click",e=>{if(e.target===d)d.close()}));
 $("#barBtn").addEventListener("click",openCart);
-async function refreshStatus(){if(!M||M.demo||document.hidden)return;try{const[st]=await api("stores?slug=eq."+SB.slug+"&select=id,is_open");if(!st)return;const[set]=await api("store_settings?store_id=eq."+st.id+"&select=prep_time_min,banner_message,min_order_cents");const S=M.store,was=S.open;S.open=st.is_open;if(set){S.prep=set.prep_time_min;S.msg=set.banner_message;S.min=set.min_order_cents||0}
+async function refreshStatus(){if(!M||M.demo||document.hidden)return;try{const[st]=await api("stores?slug=eq."+SB.slug+"&select=id,is_open");if(!st)return;const[set]=await api("store_settings?store_id=eq."+st.id+"&select=prep_time_min,banner_message,min_order_cents");const S=M.store,was=S.open;S.open=st.is_open;
+ try{const pr=await api("products?store_id=eq."+st.id+"&select=id,available,price_cents,name"),have=new Set(M.prods.map(p=>p.id)),now=pr.filter(p=>p.available!==false),sig=x=>x.map(p=>p.id+"|"+p.price_cents+"|"+p.name).sort().join(",");
+  if(sig(now)!==sig(M.prods)){const fresh=await loadLive();M.prods=fresh.prods;M.cats=fresh.cats;const before=cart.length;cart=cart.filter(i=>P(i.pid));if(cart.length!==before){saveCart();toast("Um item do carrinho ficou indisponível")}render();bar()}}catch(e){}
+ if(set){S.prep=set.prep_time_min;S.msg=set.banner_message;S.min=set.min_order_cents||0}
  $("#status").replaceChildren(h("span",{class:"dot"+(S.open?"":" off")}),S.open?"Aberto agora"+(S.prep?" · preparo médio de "+S.prep+" min":""):"Fechado no momento · não estamos aceitando pedidos");$("#welcome").textContent=S.msg||"";if(was!==S.open)toast(S.open?"A loja abriu":"A loja fechou")}catch(e){}}
 setInterval(refreshStatus,60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshStatus()});
 (async()=>{try{M=await loadLive()}catch(e){M=demoMenu()}
