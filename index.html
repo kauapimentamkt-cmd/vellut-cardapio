@@ -437,7 +437,7 @@ async function refreshStatus(){if(!M||M.demo||document.hidden)return;try{const[s
   if(sig(now)!==sig(M.prods)){const fresh=await loadLive();M.prods=fresh.prods;M.cats=fresh.cats;const before=cart.length;cart=cart.filter(i=>P(i.pid));if(cart.length!==before){saveCart();toast("Um item do carrinho ficou indisponível")}render();bar()}}catch(e){}
  if(set){S.prep=set.prep_time_min;S.msg=set.banner_message;S.min=set.min_order_cents||0}
  $("#status").replaceChildren(h("span",{class:"dot"+(S.open?"":" off")}),S.open?"Aberto agora"+(S.prep?" · preparo médio de "+S.prep+" min":""):"Fechado no momento · não estamos aceitando pedidos");$("#welcome").textContent=S.msg||"Açaí cremoso, montado do seu jeito.";$("#st2").textContent=S.open?"Aberto agora":"Fechado agora";if(was!==S.open)toast(S.open?"A loja abriu":"A loja fechou")}catch(e){}}
-setInterval(refreshStatus,60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshStatus()});
+setInterval(refreshStatus,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshStatus()});
 (async()=>{try{M=await loadLive()}catch(e){M=demoMenu()}
  try{cart=(JSON.parse(localStorage.getItem("vellut-cart"))||[]).filter(i=>P(i.pid))}catch(e){cart=[]}
  render();
