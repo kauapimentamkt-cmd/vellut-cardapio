@@ -276,15 +276,15 @@ function trBlock(){const B=[];if(!TR)return B;const os=TR.os,wa=String(TR.wa||""
  if(os==="cancelled")B.push(h("p",{class:"trk-off"},"Este pedido foi cancelado pela loja. Se tiver dúvida, fale com a gente."));
  else if(os==="awaiting_payment")B.push(h("p",{class:"note"},"Assim que o pagamento for confirmado, o pedido vai para a loja e você acompanha cada etapa aqui."),trSteps());
  else B.push(trSteps());
- if(WA_OK.includes(os)){if(wa)B.push(h("a",{class:"cta wa",href:"https://wa.me/"+wa+"?text="+encodeURIComponent("Olá! Sou "+(TR.name||"cliente")+" e fiz o pedido #"+TR.n+" pelo cardápio."),target:"_blank",rel:"noopener"},"Falar com a loja no WhatsApp"));else if(TR.demo)B.push(h("p",{class:"hint"},"Na loja real, aqui aparece o botão para falar com a Vellut no WhatsApp."))}
- else if(os!=="awaiting_payment")B.push(h("p",{class:"hint"},"O botão do WhatsApp aparece assim que a loja confirmar o seu pedido."));
+ if(wa)B.push(h("a",{class:"cta wa",href:"https://wa.me/"+wa+"?text="+encodeURIComponent(TR.msg||("Olá! Sou "+(TR.name||"cliente")+" e fiz o pedido #"+TR.n+" pelo cardápio.")),target:"_blank",rel:"noopener"},"Enviar meu pedido no WhatsApp"));
+ else if(TR.demo)B.push(h("p",{class:"hint"},"Na loja real, aqui aparece o botão para enviar o pedido completo no WhatsApp da Vellut."));
  return B}
 function trPill(){const b=$("#trkBtn");if(!b)return;const show=TR&&!($("#trk").open||$("#co").open)&&(!FINAL(TR.os)||Date.now()-TR.ts<3*3600e3);b.hidden=!show;if(show)b.replaceChildren(h("i",{"aria-hidden":"true"}),"Acompanhar pedido #"+TR.n)}
 function openTrack(){const d=$("#trk");trDraw=()=>{d.replaceChildren(h("div",{class:"dh"},h("div",null,h("h2",null,"Seu pedido"),h("p",null,"Acompanhe cada etapa por aqui.")),h("button",{class:"x","aria-label":"Fechar",onclick:()=>d.close()},"✕")),h("div",{class:"db"},...trBlock()))};trDraw();if(!d.open)d.showModal();trPill()}
 function openCheckout(){
  if(!cart.length)return;
  const d=$("#co"),S=M.store,sub=total(),IDK=crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);
- let E={},step="form",busy=false,res=null,msg="",R={s:"idle"},seq=0,shown="";
+ let E={},step="form",busy=false,res=null,waMsg="",msg="",R={s:"idle"},seq=0,shown="";
  if(!S.del&&CO.type==="delivery")CO.type="pickup";if(!S.pick&&CO.type==="pickup")CO.type="delivery";
  if(!M.zones.some(z=>z.id===CO.zone))CO.zone="";
  const zn=()=>M.zones.find(z=>z.id===CO.zone),fee=()=>CO.type==="delivery"&&zn()?zn().fee_cents:0,dg=s=>String(s).replace(/\D/g,""),grand=()=>sub+fee();
@@ -361,10 +361,16 @@ function openCheckout(){
     res={demo:true,order_number:"demo",total_cents:grand(),payment_method:CO.pay,payment_status:CO.pay==="pix"?"pending":"cash_on_delivery",pix}}
    else{const r=await fetch(SB.url+"/functions/v1/create-order",{method:"POST",headers:HDR,body:JSON.stringify({store:SB.slug,order:payload()})});
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||"Não foi possível enviar o pedido. Confira sua conexão e tente novamente.");res=j}
+   waMsg=(()=>{try{const L=["Olá! Acabei de fazer um pedido pelo cardápio.","","*Pedido #"+res.order_number+"*","Nome: "+CO.name.trim(),"WhatsApp: "+ph()];
+     if(CO.type==="delivery"){L.push("Entrega: "+CO.street.trim()+", "+CO.num.trim()+(CO.comp.trim()?" ("+CO.comp.trim()+")":"")+" · "+(zn()?zn().neighborhood:""));if(CO.ref.trim())L.push("Referência: "+CO.ref.trim())}else L.push("Retirada na loja");
+     L.push("","*Itens*");cart.forEach(i=>{const p=P(i.pid);if(!p)return;const sm=summary(p,i.sel);L.push(i.qty+"× "+p.name+" — "+money(calc(p,i.sel).unit*i.qty));if(sm)L.push("   "+sm)});
+     if(CO.notes.trim())L.push("","Observações: "+CO.notes.trim());
+     L.push("","Subtotal: "+money(sub));if(CO.type==="delivery")L.push("Entrega: "+(fee()?money(fee()):"Grátis"));const tt=res.total_cents||grand();if(tt!==grand())L.push("Ajustes: "+money(tt-grand()));L.push("*Total: "+money(tt)+"*");
+     L.push("Pagamento: "+payLabel()+(CO.pay==="cash"&&CO.chg?" (troco para "+money(brl2c(CO.chv))+")":"")+(CO.pay==="pix"?"":CO.type==="delivery"?" na entrega":" na retirada"));return L.join("\n")}catch(e){return""}})();
    cart=[];saveCart();bar();step="done"}
   catch(e){msg=e&&e.message?e.message:"Não foi possível enviar o pedido. Tente novamente."}
   busy=false;
-  if(step==="done"){TR={token:res.public_token||null,demo:!!res.demo,n:res.order_number,type:CO.type,total:res.total_cents,name:CO.name.trim(),wa:res.whatsapp||S.wa||null,os:res.order_status||(res.payment_status==="pending"?"awaiting_payment":"received"),ps:res.payment_status,ts:Date.now()};trSave();trDraw=draw;
+  if(step==="done"){TR={token:res.public_token||null,demo:!!res.demo,n:res.order_number,type:CO.type,total:res.total_cents,name:CO.name.trim(),msg:waMsg,wa:res.whatsapp||S.wa||null,os:res.order_status||(res.payment_status==="pending"?"awaiting_payment":"received"),ps:res.payment_status,ts:Date.now()};trSave();trDraw=draw;
    trStart(j=>{res.payment_status=j.payment_status;res.order_status=j.order_status;if(j.pix)res.pix=j.pix})}
   draw()}
  function startPoll(){clearInterval(poll);poll=setInterval(async()=>{try{const r=await fetch(SB.url+"/rest/v1/rpc/get_order_by_token",{method:"POST",headers:HDR,body:JSON.stringify({p_token:res.public_token})});const j=await r.json();
