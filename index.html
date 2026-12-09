@@ -242,7 +242,7 @@ function openCart(){
   if(!cart.length){d.replaceChildren(h("div",{class:"dh"},h("h2",null,"Seu carrinho"),h("button",{class:"x","aria-label":"Fechar",onclick:()=>d.close()},"✕")),h("div",{class:"db"},h("p",{class:"empty"},"Seu carrinho está vazio. Escolha um item do cardápio.")));return}
   d.replaceChildren(h("div",{class:"dh"},h("h2",null,"Seu carrinho"),h("button",{class:"x","aria-label":"Fechar",onclick:()=>d.close()},"✕")),
   h("div",{class:"db"},...cart.map(i=>{const p=P(i.pid),{unit}=calc(p,i.sel),s=summary(p,i.sel);return h("div",{class:"ci"},h("div",{class:"row"},h("b",null,p.name),h("span",null,money(unit*i.qty))),s&&h("small",null,s),h("div",{class:"row"},h("span",{class:"step"},h("button",{"aria-label":"Diminuir "+p.name,disabled:i.qty<2,onclick:()=>{i.qty--;saveCart();draw();bar()}},"−"),h("span",null,i.qty),h("button",{"aria-label":"Aumentar "+p.name,disabled:i.qty>=20,onclick:()=>{i.qty++;saveCart();draw();bar()}},"+")),h("span",null,p.groups.length>0&&h("button",{class:"lnk",onclick:()=>{d.close();openProduct(p,i)}},"Editar"),h("button",{class:"lnk",onclick:()=>{cart=cart.filter(x=>x!==i);saveCart();draw();bar();toast("Item removido")}},"Remover"))))})),
-  h("div",{class:"df"},h("div",{class:"sum"},h("span",null,"Subtotal"),h("span",null,money(total()))),h("div",{class:"sum"},h("span",null,"Entrega e cupom de desconto"),h("span",null,"no próximo passo")),h("div",{class:"sum t"},h("span",null,"Total parcial"),h("span",null,money(total()))),h("div",{class:"row",style:"margin-top:10px"},h("button",{class:"cta",onclick:()=>{d.close();openCheckout()}},"Continuar para a entrega"))))}
+  h("div",{class:"df"},h("div",{class:"sum"},h("span",null,"Subtotal"),h("span",null,money(total()))),h("div",{class:"sum"},h("span",null,"Entrega e pagamento"),h("span",null,"no próximo passo")),h("div",{class:"sum t"},h("span",null,"Total parcial"),h("span",null,money(total()))),h("div",{class:"row",style:"margin-top:10px"},h("button",{class:"cta",onclick:()=>{d.close();openCheckout()}},"Continuar para a entrega"))))}
  draw();d.showModal()}
 const CO={type:"delivery",name:"",phone:"",street:"",num:"",comp:"",zone:"",ref:"",notes:"",remember:false,pay:"",chg:false,chv:"",mode:"cep",cep:"",zoneAuto:false,cpf:"",cup:""};
 try{Object.assign(CO,JSON.parse(localStorage.getItem("vellut-co"))||{})}catch(e){}
@@ -285,7 +285,8 @@ function openTrack(){const d=$("#trk");trDraw=()=>{d.replaceChildren(h("div",{cl
 function openCheckout(){
  if(!cart.length)return;
  const d=$("#co"),S=M.store,sub=total(),IDK=crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);
- let E={},step="form",busy=false,res=null,waMsg="",msg="",R={s:"idle"},seq=0,shown="",CP=null,cpMsg="",cpBusy=false;
+ let E={},step="form",busy=false,res=null,waMsg="",msg="",R={s:"idle"},seq=0,shown="",CP=null,cpMsg="",cpBusy=false,HC=false;
+ if(!M.demo)fetch(SB.url+"/rest/v1/rpc/has_active_coupons",{method:"POST",headers:HDR,body:JSON.stringify({p_slug:SB.slug})}).then(r=>r.ok?r.json():false).then(v=>{HC=v===true;if(HC&&step==="pay"&&d.open)draw()}).catch(()=>{});
  if(!S.del&&CO.type==="delivery")CO.type="pickup";if(!S.pick&&CO.type==="pickup")CO.type="delivery";
  if(!M.zones.some(z=>z.id===CO.zone))CO.zone="";
  const zn=()=>M.zones.find(z=>z.id===CO.zone),fee=()=>CO.type==="delivery"&&zn()?zn().fee_cents:0,dg=s=>String(s).replace(/\D/g,""),disc=()=>CP?CP.discount_cents:0,pf=()=>CO.pay==="pix"?(S.pixFee||0):0,grand=()=>sub+fee()-disc()+pf();
@@ -415,7 +416,7 @@ function openCheckout(){
    const later=CO.type==="delivery"?"Pagar na entrega":"Pagar na retirada",opts=[["cash","Dinheiro",S.cash],["debit_card","Cartão de débito",S.debit],["credit_card","Cartão de crédito",S.credit]].filter(x=>x[2]),c2=brl2c(CO.chv);
    const mk=(v,t,s)=>h("button",{class:"opt","aria-pressed":CO.pay===v,onclick:()=>{CO.pay=v;E={};if(v!=="cash"){CO.chg=false;CO.chv=""}draw()}},h("span",{class:"l"},h("span",{class:"mk","aria-hidden":"true"},"✓"),h("span",null,h("b",{style:"display:block"},t),s&&h("small",{style:"color:var(--muted)"},s))),CO.pay===v&&h("span",{class:"tagok"},"Selecionado"));
    d.replaceChildren(head("Pagamento","Como deseja pagar?"),h("div",{class:"db"},
-    h("div",{class:"cpbox"},h("p",{class:"ghh",style:"margin-top:0"},"Tem cupom de desconto?"),
+    (HC||CP)&&h("div",{class:"cpbox"},h("p",{class:"ghh",style:"margin-top:0"},"Tem cupom de desconto?"),
      CP?h("div",{class:"cepres",role:"status"},h("b",null,"✓ Cupom "+CP.code+" aplicado"),"Desconto de "+(CP.discount_type==="percent"?CP.discount_value+"%":money(CP.discount_value))+": − "+money(disc()),h("button",{class:"lnk",style:"display:block",onclick:()=>{CP=null;cpMsg="";CO.cup="";draw()}},"Remover cupom"))
       :h("div",{class:"cprow"},h("input",{id:"f-cup",type:"text",autocomplete:"off",autocapitalize:"characters",maxlength:"40",placeholder:"Digite o código",value:CO.cup,"aria-label":"Código do cupom","aria-invalid":cpMsg?"true":null,oninput:e=>{CO.cup=e.target.value;cpMsg=""},onkeydown:e=>{if(e.key==="Enter")applyCp()}}),h("button",{class:"cpbtn",disabled:cpBusy,onclick:applyCp},cpBusy?"Validando…":"Aplicar")),
      cpMsg&&h("p",{class:"err",role:"alert"},cpMsg)),
