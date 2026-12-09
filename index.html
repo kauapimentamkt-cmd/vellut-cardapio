@@ -174,7 +174,7 @@ const api=async p=>{const r=await fetch(SB.url+"/rest/v1/"+p,{headers:{apikey:SB
 const by=k=>(a,b)=>(a[k]||0)-(b[k]||0);
 function build(st,set,cats,prods,links,groups,opts,demo,zones){
  const G=Object.fromEntries(groups.filter(g=>g.active!==false).map(g=>[g.id,{...g,options:opts.filter(o=>o.group_id===g.id&&o.active!==false).sort(by("sort_order"))}]));
- return{demo,zones:(zones||[]).filter(z=>z.active!==false).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)||a.neighborhood.localeCompare(b.neighborhood,"pt-BR")),store:{name:st.name,open:st.is_open,prep:set.prep_time_min,msg:set.banner_message,min:set.min_order_cents||0,del:set.accepts_delivery!==false,pick:set.accepts_pickup!==false,addr:set.address,pix:!!set.pay_pix,cash:set.pay_cash!==false,debit:set.pay_debit!==false,credit:set.pay_credit!==false,pixProvider:!!set.pix_provider,wa:set.whatsapp||null},cats:cats.sort(by("sort_order")),
+ return{demo,zones:(zones||[]).filter(z=>z.active!==false).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)||a.neighborhood.localeCompare(b.neighborhood,"pt-BR")),store:{name:st.name,open:st.is_open,prep:set.prep_time_min,msg:set.banner_message,min:set.min_order_cents||0,del:set.accepts_delivery!==false,pick:set.accepts_pickup!==false,addr:set.address,pix:!!set.pay_pix,cash:set.pay_cash!==false,debit:set.pay_debit!==false,credit:set.pay_credit!==false,pixProvider:!!set.pix_provider,pixFee:Math.max(0,set.pix_fee_cents|0),wa:set.whatsapp||null},cats:cats.sort(by("sort_order")),
   prods:prods.filter(p=>p.available!==false).sort(by("sort_order")).map(p=>({...p,groups:links.filter(l=>l.product_id===p.id).sort(by("sort_order")).map(l=>G[l.group_id]).filter(Boolean)}))}}
 async function loadLive(){
  const[st]=await api("stores?slug=eq."+SB.slug+"&select=id,name,is_open");if(!st)throw 0;
@@ -288,12 +288,12 @@ function openCheckout(){
  let E={},step="form",busy=false,res=null,waMsg="",msg="",R={s:"idle"},seq=0,shown="",CP=null,cpMsg="",cpBusy=false;
  if(!S.del&&CO.type==="delivery")CO.type="pickup";if(!S.pick&&CO.type==="pickup")CO.type="delivery";
  if(!M.zones.some(z=>z.id===CO.zone))CO.zone="";
- const zn=()=>M.zones.find(z=>z.id===CO.zone),fee=()=>CO.type==="delivery"&&zn()?zn().fee_cents:0,dg=s=>String(s).replace(/\D/g,""),disc=()=>CP?CP.discount_cents:0,grand=()=>sub+fee()-disc();
+ const zn=()=>M.zones.find(z=>z.id===CO.zone),fee=()=>CO.type==="delivery"&&zn()?zn().fee_cents:0,dg=s=>String(s).replace(/\D/g,""),disc=()=>CP?CP.discount_cents:0,pf=()=>CO.pay==="pix"?(S.pixFee||0):0,grand=()=>sub+fee()-disc()+pf();
  const fmtCep=v=>{const n=dg(v).slice(0,8);return n.length>5?n.slice(0,5)+"-"+n.slice(5):n};
  const ph=()=>{const n=dg(CO.phone);return n.length>4?"("+n.slice(0,2)+") "+n.slice(2,-4)+"-"+n.slice(-4):n};
  const payLabel=()=>({pix:"PIX online",cash:"Dinheiro",debit_card:"Cartão de débito",credit_card:"Cartão de crédito"}[CO.pay]||"");
  const sr=(a,b,t)=>h("div",{class:"sum"+(t?" t":"")},h("span",null,a),h("span",null,b));
- const rows=()=>[sr("Subtotal",money(sub)),CP&&sr("Cupom "+CP.code,"− "+money(disc())),sr("Entrega",CO.type==="pickup"?"Retirada, sem taxa":zn()?(fee()?money(fee()):"Grátis"):"Escolha o bairro"),sr("Total",money(grand()),1)];
+ const rows=()=>[sr("Subtotal",money(sub)),CP&&sr("Cupom "+CP.code,"− "+money(disc())),pf()>0&&sr("Taxa do PIX",money(pf())),sr("Entrega",CO.type==="pickup"?"Retirada, sem taxa":zn()?(fee()?money(fee()):"Grátis"):"Escolha o bairro"),sr("Total",money(grand()),1)];
  const upd=()=>d.querySelector("#sumbox")?.replaceChildren(...rows());
  function check(){E={};
   if(sub<S.min)E.min=1;
@@ -376,7 +376,7 @@ function openCheckout(){
      if(CO.type==="delivery"){L.push("Entrega: "+CO.street.trim()+", "+CO.num.trim()+(CO.comp.trim()?" ("+CO.comp.trim()+")":"")+" · "+(zn()?zn().neighborhood:""));if(CO.ref.trim())L.push("Referência: "+CO.ref.trim())}else L.push("Retirada na loja");
      L.push("","*Itens*");cart.forEach(i=>{const p=P(i.pid);if(!p)return;const sm=summary(p,i.sel);L.push(i.qty+"× "+p.name+" — "+money(calc(p,i.sel).unit*i.qty));if(sm)L.push("   "+sm)});
      if(CO.notes.trim())L.push("","Observações: "+CO.notes.trim());
-     L.push("","Subtotal: "+money(sub));if(CP)L.push("Cupom "+CP.code+": − "+money(disc()));if(CO.type==="delivery")L.push("Entrega: "+(fee()?money(fee()):"Grátis"));const tt=res.total_cents||grand();if(tt!==grand())L.push("Ajustes: "+money(tt-grand()));L.push("*Total: "+money(tt)+"*");
+     L.push("","Subtotal: "+money(sub));if(CP)L.push("Cupom "+CP.code+": − "+money(disc()));if(CO.type==="delivery")L.push("Entrega: "+(fee()?money(fee()):"Grátis"));if(pf())L.push("Taxa do PIX: "+money(pf()));const tt=res.total_cents||grand();if(tt!==grand())L.push("Ajustes: "+money(tt-grand()));L.push("*Total: "+money(tt)+"*");
      L.push("Pagamento: "+payLabel()+(CO.pay==="cash"&&CO.chg?" (troco para "+money(brl2c(CO.chv))+")":"")+(CO.pay==="pix"?"":CO.type==="delivery"?" na entrega":" na retirada"));return L.join("\n")}catch(e){return""}})();
    cart=[];saveCart();bar();step="done"}
   catch(e){msg=e&&e.message?e.message:"Não foi possível enviar o pedido. Tente novamente.";if(/cupom/i.test(msg)){CP=null;cpMsg=msg}}
@@ -419,7 +419,7 @@ function openCheckout(){
      CP?h("div",{class:"cepres",role:"status"},h("b",null,"✓ Cupom "+CP.code+" aplicado"),"Desconto de "+(CP.discount_type==="percent"?CP.discount_value+"%":money(CP.discount_value))+": − "+money(disc()),h("button",{class:"lnk",style:"display:block",onclick:()=>{CP=null;cpMsg="";CO.cup="";draw()}},"Remover cupom"))
       :h("div",{class:"cprow"},h("input",{id:"f-cup",type:"text",autocomplete:"off",autocapitalize:"characters",maxlength:"40",placeholder:"Digite o código",value:CO.cup,"aria-label":"Código do cupom","aria-invalid":cpMsg?"true":null,oninput:e=>{CO.cup=e.target.value;cpMsg=""},onkeydown:e=>{if(e.key==="Enter")applyCp()}}),h("button",{class:"cpbtn",disabled:cpBusy,onclick:applyCp},cpBusy?"Validando…":"Aplicar")),
      cpMsg&&h("p",{class:"err",role:"alert"},cpMsg)),
-    S.pix&&h("div",null,h("p",{class:"ghh"},"Pagar agora"),mk("pix","PIX",S.pixProvider?"Pague pelo próprio cardápio, com o QR Code ou o copia e cola.":"Pague com o QR Code ou o copia e cola e envie o comprovante pelo WhatsApp. A loja confirma o recebimento.")),
+    S.pix&&h("div",null,h("p",{class:"ghh"},"Pagar agora"),mk("pix","PIX",(S.pixProvider?"Pague pelo próprio cardápio, com o QR Code ou o copia e cola.":"Pague com o QR Code ou o copia e cola e envie o comprovante pelo WhatsApp. A loja confirma o recebimento.")+(S.pixFee?" Taxa do PIX: "+money(S.pixFee)+".":""))),
     opts.length>0&&h("div",null,h("p",{class:"ghh"},later),...opts.map(([v,t])=>mk(v,t))),
     !S.pix&&!opts.length&&h("p",{class:"note"},"A loja não tem formas de pagamento ativas no momento."),
     CO.pay&&h("p",{class:"cepres",role:"status"},"✓ Forma de pagamento escolhida: "+payLabel()),
